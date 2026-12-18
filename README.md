@@ -3,8 +3,11 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Streamlit](https://badgen.net/badge/streamlit/1.30+-blue)](https://streamlit.io/)
+[![Status: Under Development](https://img.shields.io/badge/status-under%20development-orange)](https://github.com/LIKITHg-git/NetGuard)
 
 > A Python-based home network security monitoring application that discovers devices, maintains a trusted inventory, detects unknown devices, and provides security insights.
+
+> **⚠️ Under Development** - This project is actively being built. Features marked as complete require additional testing. See the [Development Roadmap](DEVELOPMENT_ROADMAP.md) for current status.
 
 ## Problem Statement
 
