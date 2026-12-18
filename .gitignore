@@ -50,3 +50,6 @@ htmlcov/
 tmp*
 .TEMP
 *.tmp
+
+# Legacy project directories
+network-scanner/
