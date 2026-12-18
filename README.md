@@ -1,3 +1,4 @@
+> **⚠️ Under Development** - This project is actively being built.
 # NetGuardian - Home Network Security Monitor
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
