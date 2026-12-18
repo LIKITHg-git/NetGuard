@@ -11,6 +11,7 @@ The subnet heuristic:
 from __future__ import annotations
 
 import ipaddress
+import json
 import logging
 import socket
 import subprocess
@@ -41,6 +42,38 @@ def _parse_ip(ip_str: str) -> ipaddress.IPv4Address:
         raise
 
 
+def _powershell_json(command: str) -> dict:
+    """Run a PowerShell command and return parsed JSON output.
+
+    Args:
+        command: PowerShell command string to execute.
+
+    Returns:
+        Parsed dictionary from the command's JSON output.
+
+    Raises:
+        json.JSONDecodeError: If the output is not valid JSON.
+    """
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", command],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        if result.returncode != 0:
+            logger.debug("PowerShell command failed: %s", result.stderr)
+            return {}
+        output = result.stdout.strip()
+        if not output:
+            return {}
+        return json.loads(output)
+    except (json.JSONDecodeError, subprocess.TimeoutExpired) as exc:
+        logger.debug("PowerShell JSON parsing failed: %s", exc)
+        return {}
+
+
 def _prefix_from_ip(ip_str: str) -> int:
     """Determine prefix length from an IP address heuristic.
 
@@ -54,33 +87,96 @@ def _prefix_from_ip(ip_str: str) -> int:
     return 16 if fourth == 0 else FALLBACK_PREFIX
 
 
-def identify_subnet(ip: str) -> SubnetInfo:
+def identify_subnet(ip: str, prefix: Optional[str] = None, gateway: Optional[str] = None, *, source: str = "heuristic") -> SubnetInfo:
     """Identify the local subnet from an IPv4 address.
 
-    Uses a heuristic prefix (/24 for non-zero 4th octet, /16 otherwise)
-    and resolves the default gateway on the current platform.
+    Attempts to determine the prefix length from actual interface data when
+    ``prefix`` is not supplied; falls back to the /24/.16 heuristic when the
+    interface cannot be inspected.  The *source* field records how the CIDR was
+    derived so callers can distinguish verified data from estimates.
+
+    Args:
+        ip: IPv4 address string.
+        prefix: Optional prefix length (e.g. ``"24"``).  When ``None`` the
+            function will try to resolve it from the system's primary interface
+            before falling back to the heuristic.
+        gateway: Optional pre-resolved gateway IP; passed through when supplied.
+        source: Initial source label (overridden if prefix comes from interface
+            resolution).
 
     Returns:
         SubnetInfo with the CIDR, network object, and optional gateway.
     """
     addr = _parse_ip(ip)
-    prefix = _prefix_from_ip(ip)
-    network = ipaddress.ip_network(f"{ip}/{prefix}", strict=False)
 
-    gateway: Optional[str] = None
-    system = platform_system()
-    if system == "Windows":
-        gateway = _windows_gateway(str(addr))
-    elif system == "Linux":
-        gateway = _linux_gateway(str(addr))
-    # macOS and others: gateway stays None (acceptable fallback)
+    # Resolve prefix from interface data if not explicitly provided.
+    if prefix is None:
+        system = platform_system()
+        resolved_prefix: Optional[str] = None
+        try:
+            if system == "Windows":
+                # PowerShell: get the prefix for the IP's interface.
+                entries = _powershell_json(
+                    "Get-NetIPAddress -AddressFamily IPv4 | "
+                    "Where-Object { $_.IPAddress -eq '" + ip + "' } | "
+                    "Select-Object PrefixLength"
+                )
+                if entries:
+                    for entry in entries:
+                        pl = entry.get("PrefixLength")
+                        if pl:
+                            resolved_prefix = str(pl)
+                            break
+            elif system == "Linux":
+                result = subprocess.run(
+                    ["ip", "-4", "-o", "addr", "show"],
+                    capture_output=True, text=True, timeout=10,
+                )
+                for line in result.stdout.splitlines():
+                    parts = line.split()
+                    if "inet" in parts:
+                        idx = parts.index("inet")
+                        if idx + 1 < len(parts):
+                            addr_in_line = parts[idx + 1].split("/")[0]
+                            if addr_in_line == ip:
+                                prefixlen = parts[idx + 1].split("/")[1]
+                                resolved_prefix = prefixlen
+                                break
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            logger.debug("Interface prefix resolution failed: %s", exc)
+
+        if resolved_prefix:
+            prefix = resolved_prefix
+            source = "interface"
+        else:
+            # Heuristic fallback: /24 for non-zero 4th octet, /16 otherwise.
+            parts = ip.split(".")
+            if len(parts) == 4:
+                fourth = int(parts[3])
+                prefix = "16" if fourth == 0 else "24"
+            else:
+                prefix = str(FALLBACK_PREFIX)
+            source = "heuristic"
+
+    prefix_int = int(prefix)
+    network = ipaddress.ip_network(f"{ip}/{prefix_int}", strict=False)
+
+    # Use supplied gateway or resolve platform-specifically.
+    gw = gateway
+    if gw is None:
+        system = platform_system()
+        if system == "Windows":
+            gw = _windows_gateway(str(addr))
+        elif system == "Linux":
+            gw = _linux_gateway(str(addr))
+        # macOS/other: gateway stays None (acceptable fallback)
 
     return SubnetInfo(
         ip=ip,
         cidr=str(network),
         network=network,
-        gateway=gateway,
-        source="heuristic",
+        gateway=gw,
+        source=source,
     )
 
 
