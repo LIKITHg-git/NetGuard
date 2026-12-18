@@ -1,0 +1,166 @@
+# NetGuardian - Development Roadmap
+
+## Phase 1: Planning ✅
+
+**Completed Tasks:**
+- Inspect development environment
+- Assess Python 3.11.9 availability
+- Install dependencies (scapy, streamlit, pandas, plotly, sqlalchemy, pytest)
+- Design architecture and folder structure
+- Create PROJECT_PLAN.md, ARCHITECTURE.md
+- Identify permissions requirements
+
+**Environment Notes:**
+- Python 3.11.9 available
+- Already installed: scapy, click
+- Installed during this session: streamlit, pandas, plotly, sqlalchemy, pytest, pytest-mock
+- Network: 192.168.0.0/24 (Wi-Fi), 192.168.56.0/24 (Ethernet - disconnected)
+- WARNING: libpcap warning in scapy (works with numpy backend on Windows)
+
+## Phase 2: Foundation (Next)
+
+### Tasks
+1. Create project folder structure
+2. Set up virtual environment
+3. Create requirements.txt
+4. Implement database layer with SQLAlchemy
+5. Create basic Streamlit dashboard skeleton
+6. Add logging infrastructure
+7. Implement demo mode
+
+### Learning Points
+- SQLAlchemy ORM basics
+- SQLite database setup
+- Streamlit app structure
+- Python logging best practices
+
+### Windows Considerations
+- Run Streamlit from Administrator command prompt
+- Database path: use `pathlib` for cross-platform compatibility
+
+## Phase 3: Network Discovery
+
+### Tasks
+1. Implement network interface detection
+2. Identify local subnet automatically
+3. Build ARP scanner module
+4. Add MAC vendor lookup (OUI database)
+5. Write network discovery tests
+
+### Concepts to Learn
+- ARP protocol (Address Resolution Protocol)
+- Subnet notation (CIDR)
+- MAC address structure (OUI - Organizationally Unique Identifier)
+
+## Phase 4: Device Management
+
+### Tasks
+1. Implement device inventory with SQLAlchemy
+2. Create trusted device management
+3. Build unknown device detection
+4. Add discovery history tracking
+5. Write device management tests
+
+### Concepts
+- Relational database modeling
+- Device fingerprinting
+- Anomaly detection logic
+
+## Phase 5: Monitoring and Alerts
+
+### Tasks
+1. Implement scheduled scans
+2. Track network changes
+3. Build alert generation system
+4. Add alert acknowledgment
+5. Write alert tests
+
+### Concepts
+- Time-based triggers (APScheduler)
+- Event-driven architecture
+- Notification systems
+
+## Phase 6: Security Audit
+
+### Tasks
+1. Build Wi-Fi encryption checker
+2. Create router security checklist
+3. Add firmware status evaluation
+4. Generate recommendations
+5. Write audit tests
+
+### Concepts
+- Home network security best practices
+- Checklist-based assessment
+- Recommendation engines
+
+## Phase 7: Dashboard
+
+### Tasks
+1. Complete all 6 dashboard sections
+2. Add Plotly visualizations
+3. Implement CSV export
+4. Implement PDF export
+5. Polish UI/UX
+
+### Dashboard Sections
+1. **Overview**: Device count, scan status, last scan time
+2. **Connected Devices**: Table with search/filter
+3. **Network Monitoring**: Line charts for device count over time
+4. **Security Alerts**: Alert list with filters
+5. **Security Audit**: Checklist with status indicators
+6. **Reports**: Export options
+
+## Phase 8: Final Testing
+
+### Tasks
+1. Run all automated tests
+2. Fix failing tests
+3. Verify Windows compatibility
+4. Security review (permissions, data handling)
+5. Complete documentation
+6. Add screenshots to README
+
+### Acceptance Criteria
+- [ ] All tests pass
+- [ ] Dashboard runs without errors
+- [ ] Network discovery works on valid network
+- [ ] Database persists correctly
+- [ ] No security vulnerabilities
+- [ ] Documentation complete
+
+## Weekly Schedule (Educational)
+
+| Week | Focus | Goals |
+|------|-------|-------|
+| Week 1 | Phase 1-2 | Environment, project setup, database |
+| Week 2 | Phase 3 | Network discovery, ARP scanner |
+| Week 3 | Phase 4 | Device inventory, trusted devices |
+| Week 4 | Phase 5 | Monitoring, alerts |
+| Week 5 | Phase 6 | Security audit feature |
+| Week 6 | Phase 7 | Dashboard completion |
+| Week 7 | Phase 8 | Testing, documentation, fixes |
+
+## Key Learning Resources
+
+### Networking
+- ARP Protocol: How devices find each other on LAN
+- TCP/IP Basics: Port scanning concepts
+- MAC Addresses: Vendor identification
+
+### Security
+- Home network attack vectors
+- Device fingerprinting
+- Anomaly detection
+
+### Python
+- SQLAlchemy ORM patterns
+- Streamlit advanced features
+- Async vs sync scanning
+
+## Next Step
+
+**Start Phase 2: Foundation**
+1. Create project folder: `mkdir -p netguardian/{discovery,database,inventory,monitoring,security,alerts,reports}`
+2. Set up database models
+3. Build minimal Streamlit dashboard with "NetGuardian" header
