@@ -57,14 +57,16 @@
 - Run Streamlit from Administrator command prompt
 - Database path: use `pathlib` for cross-platform compatibility
 
-## Phase 3: Network Discovery
+## Phase 3: Network Discovery (In Progress)
+
+**Status:** Development started, core discovery module partially implemented. Database layer and models are complete. Basic Streamlit dashboard skeleton exists.
 
 ### Tasks
-1. Implement network interface detection
-2. Identify local subnet automatically
-3. Build ARP scanner module
-4. Add MAC vendor lookup (OUI database)
-5. Write network discovery tests
+1. ⚠️ Implement network interface detection
+2. ⚠️ Identify local subnet automatically
+3. ⚠️ Build ARP scanner module
+4. ⚠️ Add MAC vendor lookup (OUI database)
+5. ⚠️ Write network discovery tests
 
 ### Concepts to Learn
 - ARP protocol (Address Resolution Protocol)
@@ -72,6 +74,8 @@
 - MAC address structure (OUI - Organizationally Unique Identifier)
 
 ## Phase 4: Device Management
+
+**Status:** Not started
 
 ### Tasks
 1. Implement device inventory with SQLAlchemy
@@ -85,23 +89,25 @@
 - Device fingerprinting
 - Anomaly detection logic
 
-## Phase 5: Monitoring and Alerts
+## Phase 5: Monitoring and Alerts (Not Started)
+
+**Status:** Planning phase
 
 ### Tasks
-1. Implement scheduled scans
-2. Track network changes
-3. Build alert generation system
-4. Add alert acknowledgment
-5. Write alert tests
+1. ⚠️ Implement scheduled scans
+2. ⚠️ Track network changes
+3. ⚠️ Build alert generation system
+4. ⚠️ Add alert acknowledgment
+5. ⚠️ Write alert tests
 
 ### Concepts
 - Time-based triggers (APScheduler)
 - Event-driven architecture
 - Notification systems
 
-## Phase 6: Security Audit
+## Phase 6: Security Audit (Not Started)
 
-### Tasks
+**Status:** Planning phase
 1. Build Wi-Fi encryption checker
 2. Create router security checklist
 3. Add firmware status evaluation
@@ -113,14 +119,16 @@
 - Checklist-based assessment
 - Recommendation engines
 
-## Phase 7: Dashboard
+## Phase 7: Dashboard (Not Started)
+
+**Status:** Planning phase
 
 ### Tasks
-1. Complete all 6 dashboard sections
-2. Add Plotly visualizations
-3. Implement CSV export
-4. Implement PDF export
-5. Polish UI/UX
+1. ⚠️ Complete all 6 dashboard sections
+2. ⚠️ Add Plotly visualizations
+3. ⚠️ Implement CSV export
+4. ⚠️ Implement PDF export
+5. ⚠️ Polish UI/UX
 
 ### Dashboard Sections
 1. **Overview**: Device count, scan status, last scan time
@@ -130,7 +138,9 @@
 5. **Security Audit**: Checklist with status indicators
 6. **Reports**: Export options
 
-## Phase 8: Final Testing
+## Phase 8: Final Testing (Not Started)
+
+**Status:** Pending completion of all previous phases
 
 ### Tasks
 1. Run all automated tests
@@ -152,13 +162,25 @@
 
 | Week | Focus | Goals |
 |------|-------|-------|
-| Week 1 | Phase 1-2 | Environment, project setup, database |
-| Week 2 | Phase 3 | Network discovery, ARP scanner |
-| Week 3 | Phase 4 | Device inventory, trusted devices |
-| Week 4 | Phase 5 | Monitoring, alerts |
-| Week 5 | Phase 6 | Security audit feature |
-| Week 6 | Phase 7 | Dashboard completion |
-| Week 7 | Phase 8 | Testing, documentation, fixes |
+| Week 1 | Phase 1-2 | Environment, project setup, database ✅ |
+| Week 2 | Phase 3 | Network discovery, ARP scanner ⏳ |
+| Week 3 | Phase 4 | Device inventory, trusted devices ❌ |
+| Week 4 | Phase 5 | Monitoring, alerts ❌ |
+| Week 5 | Phase 6 | Security audit feature ❌ |
+| Week 6 | Phase 7 | Dashboard completion ❌ |
+| Week 7 | Phase 8 | Testing, documentation, fixes ❌ |
+
+## Current Development Status
+
+- ✅ Phase 1 (Planning): **Completed**
+- ✅ Phase 2 (Foundation): **Completed**
+- ✅ Phase 2.1 (Database Stabilization): **Completed & Published**
+- ⏳ Phase 3 (Network Discovery): **In Progress**
+- ❌ Phase 4 (Device Management): **Not Started**
+- ❌ Phase 5 (Monitoring & Alerts): **Not Started**
+- ❌ Phase 6 (Security Audit): **Not Started**
+- ❌ Phase 7 (Dashboard): **Not Started**
+- ❌ Phase 8 (Final Testing): **Not Started**
 
 ## Key Learning Resources
 
