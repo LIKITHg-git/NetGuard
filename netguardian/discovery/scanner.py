@@ -327,9 +327,11 @@ def detect_network_interface() -> Tuple[str, str]:
     import netifaces
 
     gateways = netifaces.gateways()
-    default_gateway = gateways.get('default', gateways.get(netifaces.AF_INET))
-
-    if not default_gateway:
+    # Fix: gateways() returns {'default': {AF_INET: '1.2.3.4', ...}, ...}
+    # Correctly access the default gateway IPv4 address
+    default_gateway = gateways.get('default', {})
+    gateway_info = default_gateway.get(netifaces.AF_INET)
+    if not gateway_info:
         raise DiscoveryError("No default gateway found")
 
     gateway_info = default_gateway[1] if isinstance(default_gateway, list) else default_gateway
@@ -342,9 +344,17 @@ def detect_network_interface() -> Tuple[str, str]:
     if not ipv4_addr:
         raise DiscoveryError(f"No IPv4 address on interface {interface}")
 
-    # Assume /24 subnet (common for home networks)
+    # Determine subnet CIDR from interface netmask rather than assuming /24
     ip_addr = ipv4_addr[0]['addr']
-    subnet = '.'.join(ip_addr.split('.')[:3]) + '.0/24'
+    netmask = ipv4_addr[0].get('netmask', None)
+    if netmask:
+        # Convert netmask to CIDR prefix length
+        nm_obj = ipaddress.ip_network(f"0.0.0.0/{netmask}", strict=False)
+        cidr = nm_obj.prefixlen
+    else:
+        # Fallback: assume /24 for common home networks
+        cidr = 24
+    subnet = f"{ip_addr}/{cidr}"
 
     return interface, subnet
 
