@@ -14,6 +14,15 @@ from sqlalchemy.orm import declarative_base, relationship
 Base = declarative_base()
 
 
+class DeviceCategory(str, Enum):
+    """Device category enumeration."""
+    COMPUTER = "computer"
+    PHONE = "phone"
+    IoT = "iot"
+    PRINTER = "printer"
+    UNKNOWN = "unknown"
+
+
 class DeviceStatus(str, Enum):
     """Device status enumeration."""
     ACTIVE = "active"
@@ -38,6 +47,7 @@ class Device(Base):
     mac = Column(String(17), nullable=True)
     hostname = Column(String(255), nullable=True)
     vendor = Column(String(100), nullable=True)
+    category = Column(String(20), nullable=True, default=DeviceCategory.UNKNOWN.value)
     is_trusted = Column(Boolean, default=False)
     first_seen = Column(DateTime, default=datetime.utcnow)
     last_seen = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -46,6 +56,7 @@ class Device(Base):
     # Relationships
     alerts: List["Alert"] = relationship("Alert", back_populates="device", cascade="all, delete-orphan")
     trusted_info: Optional["TrustedDevice"] = relationship("TrustedDevice", back_populates="device", uselist=False)
+    discovery_events: List["DiscoveryEvent"] = relationship("DiscoveryEvent", back_populates="device", cascade="all, delete-orphan")
 
     def __init__(self, **kwargs: Any):
         if 'id' not in kwargs:
@@ -56,10 +67,12 @@ class Device(Base):
             kwargs['last_seen'] = datetime.utcnow()
         if 'status' not in kwargs:
             kwargs['status'] = DeviceStatus.ACTIVE.value
+        if 'category' not in kwargs:
+            kwargs['category'] = DeviceCategory.UNKNOWN.value
         super().__init__(**kwargs)
 
     def __repr__(self) -> str:
-        return f"Device(ip={self.ip}, mac={self.mac}, trusted={self.is_trusted})"
+        return f"Device(ip={self.ip}, mac={self.mac}, category={self.category}, trusted={self.is_trusted})"
 
 
 class TrustedDevice(Base):
@@ -115,6 +128,39 @@ class DiscoveryRecord(Base):
 
     def __repr__(self) -> str:
         return f"DiscoveryRecord({self.target_network} at {self.timestamp})"
+
+
+class DiscoveryEvent(Base):
+    """Event logged during network discovery."""
+    __allow_unmapped__ = True
+
+    __tablename__ = "discovery_events"
+    __table_args__ = (
+        Index("idx_discovery_event_timestamp", "timestamp"),
+        Index("idx_discovery_event_device_id", "device_id"),
+    )
+
+    id = Column(String(36), primary_key=True)
+    device_id = Column(String(36), ForeignKey("devices.id"), nullable=True)
+    event_type = Column(String(30), nullable=False)  # discovered, disappeared, ip_changed
+    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+    old_ip = Column(String(45), nullable=True)
+    new_ip = Column(String(45), nullable=True)
+    source = Column(String(50), nullable=True)  # scanner, detector, interface, heuristic
+
+    device: Optional[Device] = relationship("Device", back_populates="discovery_events")
+
+    def __init__(self, **kwargs: Any):
+        if 'id' not in kwargs:
+            kwargs['id'] = str(uuid.uuid4())
+        if 'timestamp' not in kwargs:
+            kwargs['timestamp'] = datetime.utcnow()
+        if 'event_type' not in kwargs:
+            kwargs['event_type'] = "discovered"
+        super().__init__(**kwargs)
+
+    def __repr__(self) -> str:
+        return f"DiscoveryEvent({self.event_type}, {self.timestamp})"
 
 
 class AlertType(str, Enum):
