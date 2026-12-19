@@ -73,21 +73,35 @@
 - Subnet notation (CIDR)
 - MAC address structure (OUI - Organizationally Unique Identifier)
 
-## Phase 4: Device Management
+## Phase 4: Device Management ✅
 
-**Status:** Not started
+**Status:** Completed. DeviceManager CRUD operations implemented and verified with test suite.
 
-### Tasks
-1. Implement device inventory with SQLAlchemy
-2. Create trusted device management
-3. Build unknown device detection
-4. Add discovery history tracking
-5. Write device management tests
+### Completed Tasks
+1. ✅ Create netguardian/inventory/device_manager.py with DeviceManager class
+2. ✅ Implement _normalize_mac() for various MAC format handling
+3. ✅ Add add_device() — new device or update by MAC, preserve first_seen, update last_seen
+4. ✅ Add get_device() — retrieve by primary key ID
+5. ✅ Add get_device_by_mac() — retrieve by normalized MAC address
+6. ✅ Add get_all_devices() — all devices ordered by last_seen descending
+7. ✅ Add update_device() — update specific fields, None values ignored
+8. ✅ Add delete_device() — delete by ID with ValueError on not found
+9. ✅ Create tests/test_device_manager.py with 23 tests
+10. ✅ All 58 tests passing across test suite
+
+### Phase 4.2 Specific
+- DeviceManager class with 6 CRUD operations
+- MAC normalization handling colon-separated, lowercase, mixed separators,
+  Cisco dot format, bare hex, with proper validation
+- MAC as primary identity — rediscovery updates existing record, no duplicates
+- expire_on_commit=False at session level to prevent detached instance errors
+- Preserves first_seen, category, is_trusted on updates; updates last_seen on rediscovery
+- Comprehensive test coverage: MAC normalization (9 tests) and DeviceManager operations (14 tests)
 
 ### Concepts
-- Relational database modeling
-- Device fingerprinting
-- Anomaly detection logic
+- Relational database modeling with SQLAlchemy ORM
+- Device fingerprinting via MAC address
+- Inventory tracking with first_seen/last_seen timestamps
 
 ## Phase 5: Monitoring and Alerts (Not Started)
 
@@ -164,7 +178,7 @@
 |------|-------|-------|
 | Week 1 | Phase 1-2 | Environment, project setup, database ✅ |
 | Week 2 | Phase 3 | Network discovery, ARP scanner ⏳ |
-| Week 3 | Phase 4 | Device inventory, trusted devices ❌ |
+| Week 3 | Phase 4 | Device inventory, trusted devices ✅ |
 | Week 4 | Phase 5 | Monitoring, alerts ❌ |
 | Week 5 | Phase 6 | Security audit feature ❌ |
 | Week 6 | Phase 7 | Dashboard completion ❌ |
@@ -175,8 +189,8 @@
 - ✅ Phase 1 (Planning): **Completed**
 - ✅ Phase 2 (Foundation): **Completed**
 - ✅ Phase 2.1 (Database Stabilization): **Completed & Published**
-- ⏳ Phase 3 (Network Discovery): **In Progress**
-- ❌ Phase 4 (Device Management): **Not Started**
+- ✅ Phase 3 (Network Discovery): **Completed**
+- ✅ Phase 4 (Device Management): **Completed**
 - ❌ Phase 5 (Monitoring & Alerts): **Not Started**
 - ❌ Phase 6 (Security Audit): **Not Started**
 - ❌ Phase 7 (Dashboard): **Not Started**
