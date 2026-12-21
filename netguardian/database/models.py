@@ -36,7 +36,7 @@ class Device(Base):
 
     __tablename__ = "devices"
     __table_args__ = (
-        UniqueConstraint("ip", "mac", name="uq_device_ip_mac"),
+        UniqueConstraint("mac", name="uq_device_mac"),
         Index("idx_devices_mac", "mac"),
         Index("idx_devices_last_seen", "last_seen"),
         Index("idx_devices_is_trusted", "is_trusted"),
@@ -141,7 +141,7 @@ class DiscoveryEvent(Base):
     )
 
     id = Column(String(36), primary_key=True)
-    device_id = Column(String(36), ForeignKey("devices.id"), nullable=True)
+    device_id = Column(String(36), ForeignKey("devices.id", ondelete="CASCADE"), nullable=True)
     event_type = Column(String(30), nullable=False)  # discovered, disappeared, ip_changed
     timestamp = Column(DateTime, default=datetime.utcnow, index=True)
     old_ip = Column(String(45), nullable=True)

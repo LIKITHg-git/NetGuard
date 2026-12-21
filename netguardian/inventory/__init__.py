@@ -1,3 +1,3 @@
 """Device inventory management module for NetGuardian."""
 
-__all__ = ["InventoryManager", "DeviceRegistry"]
+__all__ = ["DeviceManager"]

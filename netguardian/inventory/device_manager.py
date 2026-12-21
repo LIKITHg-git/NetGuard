@@ -15,6 +15,7 @@ from typing import Optional, List
 
 from netguardian.database.models import Device, DeviceCategory, DiscoveryEvent
 from netguardian.database.session import get_db_session
+from netguardian.discovery.vendor_lookup import lookup_vendor
 
 
 def _normalize_mac(mac: str) -> str:
@@ -106,18 +107,42 @@ class DeviceManager:
                 return device
             else:
                 # Create new device
-                device = Device(
-                    ip=ip,
-                    mac=normalized_mac,
-                    hostname=hostname,
-                    vendor=vendor,
-                    first_seen=datetime.utcnow(),
-                    last_seen=datetime.utcnow(),
-                )
-                session.add(device)
-                session.commit()
-                session.refresh(device)
-                return device
+                # Auto-detect category from vendor if not explicitly provided
+                if vendor is not None and vendor.strip():
+                    # Use explicitly provided vendor; let classify_device_by_vendor
+                    # determine the category later, or we can set category directly
+                    device = Device(
+                        ip=ip,
+                        mac=normalized_mac,
+                        hostname=hostname,
+                        vendor=vendor,
+                        category=DeviceCategory.UNKNOWN.value,
+                        first_seen=datetime.utcnow(),
+                        last_seen=datetime.utcnow(),
+                    )
+                    session.add(device)
+                    session.commit()
+                    session.refresh(device)
+                    return device
+                else:
+                    # Auto-detect category from MAC address vendor (OUI lookup)
+                    detected_category = self.classify_device_by_vendor(
+                        Device(mac=normalized_mac)
+                    )
+
+                    device = Device(
+                        ip=ip,
+                        mac=normalized_mac,
+                        hostname=hostname,
+                        vendor=vendor,
+                        category=detected_category,
+                        first_seen=datetime.utcnow(),
+                        last_seen=datetime.utcnow(),
+                    )
+                    session.add(device)
+                    session.commit()
+                    session.refresh(device)
+                    return device
 
     def get_device(self, device_id: str) -> Optional[Device]:
         """Retrieve a device by its primary key ID.
@@ -232,3 +257,174 @@ class DeviceManager:
             session.commit()
 
             return True
+
+    def mark_trusted(self, device_id: str) -> bool:
+        """Mark a device as trusted.
+
+        Args:
+            device_id: The UUID string primary key of the device.
+
+        Returns:
+            True if the device was found and marked trusted, False otherwise.
+
+        Raises:
+            ValueError: If the device is not found.
+        """
+        with get_db_session() as session:
+            session.expire_on_commit = False
+            device = session.query(Device).filter(Device.id == device_id).first()
+
+            if device is None:
+                raise ValueError(f"Device not found with id: {device_id}")
+
+            device.is_trusted = True
+            session.commit()
+            session.refresh(device)
+            return True
+
+    def mark_untrusted(self, device_id: str) -> bool:
+        """Mark a device as untrusted.
+
+        Args:
+            device_id: The UUID string primary key of the device.
+
+        Returns:
+            True if the device was found and marked untrusted, False otherwise.
+
+        Raises:
+            ValueError: If the device is not found.
+        """
+        with get_db_session() as session:
+            session.expire_on_commit = False
+            device = session.query(Device).filter(Device.id == device_id).first()
+
+            if device is None:
+                raise ValueError(f"Device not found with id: {device_id}")
+
+            device.is_trusted = False
+            session.commit()
+            session.refresh(device)
+            return True
+
+    def is_trusted(self, device_id: str) -> Optional[bool]:
+        """Check whether a device is trusted.
+
+        Args:
+            device_id: The UUID string primary key of the device.
+
+        Returns:
+            True if the device is trusted, False if untrusted, None if not found.
+        """
+        with get_db_session() as session:
+            device = session.query(Device).filter(Device.id == device_id).first()
+            if device is None:
+                return None
+            return device.is_trusted
+
+    def get_trusted_devices(self) -> List[Device]:
+        """Retrieve all trusted devices.
+
+        Returns:
+            List of Device objects with is_trusted == True, ordered by last_seen descending.
+        """
+        with get_db_session() as session:
+            return (
+                session.query(Device)
+                .filter(Device.is_trusted == True)
+                .order_by(Device.last_seen.desc())
+                .all()
+            )
+
+    def get_untrusted_devices(self) -> List[Device]:
+        """Retrieve all untrusted devices.
+
+        Returns:
+            List of Device objects with is_trusted == False, ordered by last_seen descending.
+        """
+        with get_db_session() as session:
+            return (
+                session.query(Device)
+                .filter(Device.is_trusted == False)
+                .order_by(Device.last_seen.desc())
+                .all()
+            )
+
+    def classify_device_by_vendor(self, device: Device) -> str:
+        """Classify a device based on its MAC address vendor (OUI lookup).
+
+        Uses the bundled OUI database to look up the vendor from the device's
+        MAC address prefix. If a known vendor is found, the corresponding
+        category is returned. Otherwise, UNKNOWN is returned.
+
+        Args:
+            device: The Device object to classify.
+
+        Returns:
+            A DeviceCategory value string (e.g. "computer", "phone", etc.).
+        """
+        if not device.mac:
+            return DeviceCategory.UNKNOWN.value
+
+        vendor = lookup_vendor(device.mac)
+        if vendor is None:
+            return DeviceCategory.UNKNOWN.value
+
+        # Map known vendors to device categories
+        vendor_to_category: dict[str, str] = {
+            "Apple, Inc.": DeviceCategory.COMPUTER.value,
+            "TP-Link Technologies": DeviceCategory.IoT.value,
+            "Raspberry Pi Foundation": DeviceCategory.COMPUTER.value,
+            "Raspberry Pi Trading Ltd": DeviceCategory.COMPUTER.value,
+            "SanDisk Corporation": DeviceCategory.IoT.value,
+            "Cisco Systems": DeviceCategory.IoT.value,
+            "ASUSTek Computer Inc.": DeviceCategory.IoT.value,
+            "Dell Inc.": DeviceCategory.COMPUTER.value,
+            "Lenovo (Beijing) Ltd": DeviceCategory.COMPUTER.value,
+            "HP Inc.": DeviceCategory.COMPUTER.value,
+            "Samsung Electronics": DeviceCategory.PHONE.value,
+            "Sony Corporation": DeviceCategory.PHONE.value,
+            "D-Link Corporation": DeviceCategory.IoT.value,
+            "Netgear": DeviceCategory.IoT.value,
+            "Google, Inc.": DeviceCategory.COMPUTER.value,
+        }
+
+        # Case-insensitive vendor match
+        vendor_upper = vendor.upper()
+        for v_pattern, category in vendor_to_category.items():
+            if v_pattern.upper() in vendor_upper:
+                return category
+
+        # Default to UNKNOWN if vendor not in mapping
+        return DeviceCategory.UNKNOWN.value
+
+    def auto_classify_unknown_devices(self) -> int:
+        """Auto-classify all devices currently marked as UNKNOWN category.
+
+        Re-examines all devices with category == UNKNOWN and attempts to
+        classify them based on their MAC address vendor (OUI lookup).
+        Updates the category field for any devices that can be classified.
+
+        Returns:
+            The number of devices whose category was updated.
+        """
+        from netguardian.database import get_database_manager
+        from netguardian.database.models import DeviceCategory
+
+        db_manager = get_database_manager()
+        with db_manager.session() as session:
+            # Find all devices with UNKNOWN category
+            unknown_devices = session.query(Device).filter(
+                Device.category == DeviceCategory.UNKNOWN.value
+            ).all()
+
+            updated = 0
+            for device in unknown_devices:
+                new_category = self.classify_device_by_vendor(device)
+                if new_category != DeviceCategory.UNKNOWN.value:
+                    device.category = new_category
+                    updated += 1
+
+            if updated > 0:
+                session.commit()
+
+            return updated

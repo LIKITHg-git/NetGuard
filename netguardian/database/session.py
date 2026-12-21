@@ -67,6 +67,7 @@ class DatabaseManager:
             self._SessionLocal = sessionmaker(
                 autocommit=False,
                 autoflush=False,
+                expire_on_commit=False,
                 bind=self._get_engine()
             )
         return self._SessionLocal
