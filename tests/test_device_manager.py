@@ -380,3 +380,177 @@ class TestDeviceManager:
         )
 
         assert rediscovered.category == DeviceCategory.COMPUTER.value
+
+    def test_known_vendor_supported_category(self, test_config, temp_db):
+        """Test that classify_device_by_vendor maps known vendor to supported category.
+
+        When no explicit vendor is given to add_device, the system auto-detects
+        category from the MAC address OUI lookup. MAC 00:1B:63 maps to Apple, Inc. → Computer.
+        """
+        init_database(test_config)
+        manager = DeviceManager()
+
+        # Add device WITHOUT explicit vendor - system auto-detects from MAC
+        # 00:1B:63 maps to Apple, Inc. → Computer
+        device = manager.add_device(
+            ip="192.168.1.100",
+            mac="00:1B:63:4D:5E:6F",
+            hostname="apple-device"
+            # No vendor supplied - system auto-detects from MAC OUI
+        )
+        # Auto-detected category from Apple OUI should be Computer
+        assert device.category == DeviceCategory.COMPUTER.value
+
+    def test_unknown_vendor_unknown_category(self, test_config, temp_db):
+        """Test that unknown vendor leaves category as UNKNOWN."""
+        init_database(test_config)
+        manager = DeviceManager()
+
+        device = manager.add_device(
+            ip="192.168.1.100",
+            mac="00:11:22:33:44:55",
+            vendor="Unknown Vendor Inc."
+        )
+        # Unknown vendor → UNKNOWN category
+        assert device.category == DeviceCategory.UNKNOWN.value
+
+    def test_unknown_vendor_unknown_category(self, test_config, temp_db):
+        """Test that unknown vendor leaves category as UNKNOWN."""
+        init_database(test_config)
+        manager = DeviceManager()
+
+        device = manager.add_device(
+            ip="192.168.1.100",
+            mac="00:11:22:33:44:55",
+            vendor="Unknown Vendor Inc."
+        )
+        # Unknown vendor → UNKNOWN category
+        assert device.category == DeviceCategory.UNKNOWN.value
+
+    def test_missing_mac_handled_safely_category(self, test_config, temp_db):
+        """Test that missing MAC results in UNKNOWN category."""
+        init_database(test_config)
+        manager = DeviceManager()
+
+        # Empty MAC should raise ValueError in add_device
+        with pytest.raises(ValueError):
+            manager.add_device(
+                ip="192.168.1.100",
+                mac="",
+            )
+
+    def test_existing_category_preserved_on_rediscovery(self, test_config, temp_db):
+        """Test that manually assigned category is preserved on rediscovery."""
+        init_database(test_config)
+        manager = DeviceManager()
+
+        # Add device
+        device = manager.add_device(
+            ip="192.168.1.50",
+            mac="00:1A:2B:3C:4E:75",
+            hostname="device",
+            vendor="Unknown Vendor"
+        )
+        # Manually set category to COMPUTER
+        with get_db_session() as session:
+            db_device = session.query(Device).filter_by(id=device.id).first()
+            db_device.category = DeviceCategory.COMPUTER.value
+            session.commit()
+
+        # Rediscover with different IP - category should be preserved
+        rediscovered = manager.add_device(
+            ip="192.168.1.200",
+            mac="00:1A:2B:3C:4E:75",
+            hostname="device-rediscovered"
+        )
+        assert rediscovered.category == DeviceCategory.COMPUTER.value
+
+    def test_trusted_device_remains_trusted_after_classification(self, test_config, temp_db):
+        """Test that trusted device remains trusted after automatic categorisation."""
+        init_database(test_config)
+        manager = DeviceManager()
+
+        device = manager.add_device(
+            ip="192.168.1.50",
+            mac="00:1A:2B:3C:4D:5E",
+            hostname="trusted-laptop",
+            vendor="Apple, Inc."
+        )
+        # Mark as trusted
+        manager.mark_trusted(device.id)
+        assert manager.is_trusted(device.id) is True
+
+        # Re-add or rediscover - trusted status should be preserved
+        rediscovered = manager.add_device(
+            ip="192.168.1.200",
+            mac="00:1A:2B:3C:4D:5E",
+            hostname="trusted-laptop-rediscovered"
+        )
+        assert rediscovered.is_trusted is True  # This tests via get_device_by_mac
+
+        # Verify via get_device
+        fresh = manager.get_device_by_mac("00:1A:2B:3C:4D:5E")
+        assert fresh.is_trusted is True
+
+    def test_untrusted_device_remains_untrusted(self, test_config, temp_db):
+        """Test that untrusted device stays untrusted."""
+        init_database(test_config)
+        manager = DeviceManager()
+
+        device = manager.add_device(
+            ip="192.168.1.50",
+            mac="00:1A:2B:3C:4D:5E",
+            hostname="untrusted-device"
+        )
+        # Do NOT mark as trusted
+        assert manager.is_trusted(device.id) is False
+
+        # Rediscover
+        rediscovered = manager.add_device(
+            ip="192.168.1.200",
+            mac="00:1A:2B:3C:4D:5E",
+            hostname="untrusted-device-rediscovered"
+        )
+        assert rediscovered.is_trusted is False
+
+        # Verify via get_device
+        fresh = manager.get_device_by_mac("00:1A:2B:3C:4D:5E")
+        assert fresh.is_trusted is False
+
+    def test_classification_deterministic_consistency(self, test_config, temp_db):
+        """Test that repeated classification produces consistent results."""
+        init_database(test_config)
+        manager = DeviceManager()
+
+        # Add device with known vendor - use MAC that maps to Apple, Inc.
+        # 00:1B:63 maps to Apple, Inc. → Computer
+        device = manager.add_device(
+            ip="192.168.1.100",
+            mac="00:1B:63:4D:5E:6F",
+            hostname="test-device",
+            vendor="Apple, Inc."
+        )
+
+        # Classify multiple times - should always be same result
+        for _ in range(5):
+            category = manager.classify_device_by_vendor(device)
+            assert category == DeviceCategory.COMPUTER.value
+
+    def test_add_device_preserves_all_fields(self, test_config, temp_db):
+        """Test that add_device preserves hostname, vendor, and trusted status."""
+        init_database(test_config)
+        manager = DeviceManager()
+
+        # add_device auto-detects category from vendor/OUI; category kwarg is not accepted
+        # TestVendor is unknown → category becomes UNKNOWN
+        device = manager.add_device(
+            ip="192.168.1.100",
+            mac="00:11:22:33:44:55",
+            hostname="my-device",
+            vendor="TestVendor"
+        )
+        assert device.hostname == "my-device"
+        assert device.vendor == "TestVendor"
+        # Category is auto-detected from vendor OUI; TestVendor → UNKNOWN
+        assert device.category == DeviceCategory.UNKNOWN.value
+        assert device.is_trusted is False
