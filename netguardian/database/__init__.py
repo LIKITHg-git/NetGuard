@@ -11,6 +11,7 @@ from netguardian.database.models import (
     AlertSeverity,
     ScanSummary,
     RouterAudit,
+    ScanSession,
 )
 from netguardian.database.session import (
     DatabaseManager,

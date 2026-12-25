@@ -273,3 +273,47 @@ class RouterAudit(Base):
 
     def __repr__(self) -> str:
         return f"RouterAudit({self.check_name}: {self.status})"
+
+
+class ScanSession(Base):
+    """Persistent record of a scheduled network scan.
+
+    Tracks scan lifecycle from start to completion, including status,
+    duration, and associated discovery events.
+    """
+    __allow_unmapped__ = True
+
+    __tablename__ = "scan_sessions"
+    __table_args__ = (
+        Index("idx_scan_session_timestamp", "timestamp"),
+        Index("idx_scan_session_interface", "interface"),
+        Index("idx_scan_session_status", "status"),
+    )
+
+    id = Column(String(36), primary_key=True)
+    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    target_network = Column(String(45), nullable=True)
+    interface = Column(String(50), nullable=True)
+    scan_type = Column(String(20), default="scheduled")
+    status = Column(String(20), default="RUNNING")  # RUNNING, SUCCESS, PARTIAL, FAILED, INTERRUPTED
+    device_count = Column(Integer, default=0)
+    duration_ms = Column(Float, default=0.0)
+    error_summary = Column(Text, nullable=True)
+
+    def __init__(self, **kwargs: Any):
+        if 'id' not in kwargs:
+            kwargs['id'] = str(uuid.uuid4())
+        if 'timestamp' not in kwargs:
+            kwargs['timestamp'] = datetime.utcnow()
+        if 'status' not in kwargs:
+            kwargs['status'] = "RUNNING"
+        if 'device_count' not in kwargs:
+            kwargs['device_count'] = 0
+        if 'duration_ms' not in kwargs:
+            kwargs['duration_ms'] = 0.0
+        super().__init__(**kwargs)
+
+    def __repr__(self) -> str:
+        return f"ScanSession(status={self.status}, interface={self.interface}, net={self.target_network})"

@@ -103,21 +103,43 @@
 - Device fingerprinting via MAC address
 - Inventory tracking with first_seen/last_seen timestamps
 
-## Phase 5: Monitoring and Alerts (Not Started)
+## Phase 5: Monitoring and Alerts ✅ (Partial - 5.1 Complete)
 
-**Status:** Planning phase
+**Status:** 5.1 ScanSession/Persistence complete; 5.2 MonitoringService & ChangeDetector implemented
 
-### Tasks
-1. ⚠️ Implement scheduled scans
-2. ⚠️ Track network changes
-3. ⚠️ Build alert generation system
-4. ⚠️ Add alert acknowledgment
-5. ⚠️ Write alert tests
+### Completed Tasks (5.1 & 5.2)
+1. ✅ ScanSession model with all fields (started_at, completed_at, status, interface, target_network, scan_type, device_count, duration_ms, error_summary)
+2. ✅ ScanSessionStore persistence and stale session recovery
+3. ✅ MonitoringService with thread-safe background monitoring loop
+4. ✅ ChangeDetector with new/device_disappeared/ip_changed/trust_changed detection
+5. ✅ Scope isolation for change detection across network segments
+6. ✅ Global instance accessors (get_monitoring_service, reset_monitoring_service)
+7. ✅ All 91 tests passing (Phase 4 existing + Phase 5.1 + 5.2 new)
+
+### Phase 5.1: ScanSession and Persistence/Recovery ✅
+- ScanSession model with lifecycle tracking
+- ScanSessionStore with create/complete/recovery operations
+- Stale RUNNING session recovery (INTERRUPTED after 2*interval threshold)
+- Session stats and retrieval APIs
+
+### Phase 5.2: MonitoringService and ChangeDetector ✅
+- MonitoringService with daemon thread, stop event, context manager
+- ChangeDetector with scope isolation (ChangeScope)
+- New device detection, disappearance, IP changes, trust status changes
+- Thread-safe previous state storage per scope
+- Integration with ScanSessionStore for event persistence
+
+### Remaining Phase 5 Tasks (Pending)
+1. ⚠️ Implement AlertEngine (5.4) — rule-based alert generation
+2. ⚠️ Implement NotificationService (5.5) — in-app persistent notifications
+3. ⚠️ Integrate MonitoringService with ScanScheduler (5.3)
+4. ⚠️ Write alert and notification tests
 
 ### Concepts
-- Time-based triggers (APScheduler)
-- Event-driven architecture
-- Notification systems
+- Time-based triggers and scheduled scanning
+- Event-driven architecture with DiscoveryEvent model
+- Notification systems (in-app, no Streamlit dependency)
+- Scope isolation for multi-segment monitoring
 
 ## Phase 6: Security Audit (Not Started)
 
